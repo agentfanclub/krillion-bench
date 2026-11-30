@@ -106,6 +106,7 @@ export const PromptResult = Schema.Struct({
   score: Schema.Number,
   attempts: Schema.Number,
   msToAccept: Schema.NullOr(Schema.Number),
+  wrongAnswers: Schema.Array(Schema.String),
 });
 export type PromptResult = typeof PromptResult.Type;
 

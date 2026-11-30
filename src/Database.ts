@@ -40,8 +40,9 @@ export const BatchRow = Schema.Struct({
 });
 export type BatchRow = typeof BatchRow.Type;
 
-export const SubmissionResult = Submission.mapFields(({ promptId, kind, canonical, tier, score, clockMs }) => ({
+export const SubmissionResult = Submission.mapFields(({ promptId, rawAnswer, kind, canonical, tier, score, clockMs }) => ({
   promptId,
+  rawAnswer,
   kind,
   canonical,
   tier,
@@ -68,6 +69,7 @@ export const LeaderboardEntry = Schema.Struct({
       answer: Schema.NullOr(Schema.String),
       score: Schema.Number,
       attempts: Schema.Number,
+      wrongAnswers: Schema.Array(Schema.String),
     }),
   ),
 });
@@ -108,6 +110,7 @@ const ResultRow = Schema.Struct({
   answer: Schema.NullOr(Schema.String),
   score: Schema.Number,
   attempts: Schema.Number,
+  wrongAnswers: Schema.fromJsonString(Schema.Array(Schema.String)),
 });
 
 const LiveGameRow = Schema.Struct({ dayNumber: Schema.Number, status: Schema.String });
@@ -120,6 +123,7 @@ const RunResultRow = Schema.Struct({
   answer: Schema.NullOr(Schema.String),
   score: Schema.Number,
   attempts: Schema.Number,
+  wrongAnswers: Schema.fromJsonString(Schema.Array(Schema.String)),
 });
 const RunSubmissionRow = Schema.Struct({ runId: Schema.String, ...SubmissionResult.fields });
 const RunKeyRow = Schema.Struct({ runId: Schema.String, modelId: Schema.String, attempt: Schema.Number });
@@ -279,17 +283,18 @@ export class Database extends Context.Service<Database>()("krillion/Database", {
 
       // PK prefix scan on submissions(run_id, seq).
       submissionsOfRun: (runId: string) =>
-        sql`SELECT prompt_id, kind, canonical, tier, score, clock_ms FROM submissions
+        sql`SELECT prompt_id, raw_answer, kind, canonical, tier, score, clock_ms FROM submissions
           WHERE run_id = ${runId} ORDER BY seq`.pipe(rows(SubmissionResult), Effect.withSpan("Database.submissionsOfRun")),
 
       writeRunSummary: Effect.fn("Database.writeRunSummary")(function* (s: RunSummary) {
         yield* sql.batch([
           ...s.results.map(
-            (r) => sql`INSERT INTO results (run_id, day, model_id, prompt_id, outcome, answer, tier, score, attempts, ms_to_accept)
+            (r) => sql`INSERT INTO results (run_id, day, model_id, prompt_id, outcome, answer, tier, score, attempts, ms_to_accept, wrong_answers)
               VALUES (${s.runId}, ${s.day}, ${s.modelId}, ${r.promptId}, ${r.outcome}, ${r.answer}, ${r.tier}, ${r.score},
-                ${r.attempts}, ${r.msToAccept})
+                ${r.attempts}, ${r.msToAccept}, ${JSON.stringify(r.wrongAnswers)})
               ON CONFLICT (run_id, prompt_id) DO UPDATE SET outcome = excluded.outcome, answer = excluded.answer,
-                tier = excluded.tier, score = excluded.score, attempts = excluded.attempts, ms_to_accept = excluded.ms_to_accept`,
+                tier = excluded.tier, score = excluded.score, attempts = excluded.attempts, ms_to_accept = excluded.ms_to_accept,
+                wrong_answers = excluded.wrong_answers`,
           ),
           sql`UPDATE runs SET total_score = ${s.totalScore}, steps = ${s.steps}, input_tokens = ${s.inputTokens},
               output_tokens = ${s.outputTokens}, cost_usd = ${s.costUsd}, pi_outcome = ${s.piOutcome},
@@ -342,9 +347,9 @@ export class Database extends Context.Service<Database>()("krillion/Database", {
             sql`SELECT day_number, status FROM games WHERE day = ${day}`,
             sql`SELECT prompt_id, text FROM prompts WHERE day = ${day} ORDER BY position`,
             runsOfBatchStatement(day),
-            sql`SELECT r.run_id, r.prompt_id, r.outcome, r.tier, r.answer, r.score, r.attempts
+            sql`SELECT r.run_id, r.prompt_id, r.outcome, r.tier, r.answer, r.score, r.attempts, r.wrong_answers
               FROM runs x JOIN results r ON r.run_id = x.run_id WHERE x.batch = ${day}`,
-            sql`SELECT s.run_id, s.prompt_id, s.kind, s.canonical, s.tier, s.score, s.clock_ms
+            sql`SELECT s.run_id, s.prompt_id, s.raw_answer, s.kind, s.canonical, s.tier, s.score, s.clock_ms
               FROM runs x JOIN submissions s ON s.run_id = x.run_id
               WHERE x.batch = ${day} AND x.status IN ('queued', 'running')
               ORDER BY s.run_id, s.seq`,
@@ -386,6 +391,7 @@ export class Database extends Context.Service<Database>()("krillion/Database", {
               answer: scored.answer,
               score: scored.score,
               attempts: scored.attempts,
+              wrongAnswers: scored.wrongAnswers,
               emoji: settled ? tierEmoji(scored.outcome, scored.tier) : PENDING_EMOJI,
             };
           });
@@ -399,7 +405,14 @@ export class Database extends Context.Service<Database>()("krillion/Database", {
             status: run.status,
             done: answers.filter((a) => a.outcome !== "pending").length,
             emojis: answers.map((a) => a.emoji),
-            answers: answers.map(({ prompt, outcome, answer, score, attempts }) => ({ prompt, outcome, answer, score, attempts })),
+            answers: answers.map(({ prompt, outcome, answer, score, attempts, wrongAnswers }) => ({
+              prompt,
+              outcome,
+              answer,
+              score,
+              attempts,
+              wrongAnswers,
+            })),
           };
         });
         // Ties share a place, as in `finalizeDay`.
@@ -420,7 +433,7 @@ export class Database extends Context.Service<Database>()("krillion/Database", {
               JOIN games g ON g.day = ds.day
               JOIN models m ON m.model_id = ds.model_id
               WHERE ds.day >= ${since}`,
-            sql`SELECT r.run_id, r.tier, r.outcome, p.text, r.answer, r.score, r.attempts
+            sql`SELECT r.run_id, r.tier, r.outcome, p.text, r.answer, r.score, r.attempts, r.wrong_answers
               FROM daily_scores ds
               JOIN results r ON r.run_id = ds.run_id
               JOIN prompts p ON p.day = r.day AND p.prompt_id = r.prompt_id
@@ -446,6 +459,7 @@ export class Database extends Context.Service<Database>()("krillion/Database", {
               answer: x.answer,
               score: x.score,
               attempts: x.attempts,
+              wrongAnswers: x.wrongAnswers,
             })),
           };
         });

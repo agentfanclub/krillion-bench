@@ -247,7 +247,7 @@ Puppeteer's `page.on("request"/"response")` on the run's page (in the DO, never 
 
 One D1 database (`krillion-bench`). "Game", "answers", and "results" are separate tables; they don't need separate databases — D1 can't join across databases, and the leaderboard needs joins.
 
-Schema: [`migrations/0001_init.sql`](../migrations/0001_init.sql) (applied to D1 `krillion-bench`). Tables: `games`, `prompts` (what the game was), `submissions` (every answer typed, including rejects and corrections), `results` (one row per run × prompt: the leaderboard grain), `runs`, `models`, `daily_scores`.
+Schema: [`migrations/0001_init.sql`](../migrations/0001_init.sql) (+ `0002_batches.sql`, `0003_wrong_answers.sql`, applied to D1 `krillion-bench`). Tables: `games`, `prompts` (what the game was), `submissions` (every answer typed, including rejects and corrections), `results` (one row per run × prompt: the leaderboard grain, including `wrong_answers` JSON array of rejected answers), `runs`, `models`, `daily_scores`.
 
 Rules: `results` always gets 7 rows per finished run (missing prompts = `timed_out` or `not_reached`, score 0), so averages never silently skip categories. Exactly one attempt per (day, model) is counted in `daily_scores`: the latest attempt that isn't `infra_error`, or, if every attempt was, the one that scored most (partial points from a rate-limited run still count), so every rostered model has a row. Trial batches (`runs.trial = 1`, batch `day#trial-…`) are never ranked.
 
@@ -264,6 +264,7 @@ D1 bills per row read and written. No query scans a table; each index exists bec
 | Daily leaderboard (frontend) | `daily_scores` PK `(day, model_id)` |
 | Per-model trend (frontend) | `daily_scores_model_day`, `runs_model_day`, `results_model_day` |
 | Per-category views (frontend) | `results_day_prompt` |
+| Rejected submissions by day/prompt | `submissions_rejected_day_prompt` (partial index `WHERE kind = 'rejected'`) |
 | Recent batches (admin, newest 30) | `batches_created` |
 
 Writes per run: 1 run insert + ~3 updates, 7 results, one row per submission (~7–20). A day with 11 models is a few hundred row writes.

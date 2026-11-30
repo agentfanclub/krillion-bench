@@ -34,6 +34,39 @@ function slot(emoji, pending) {
 
 const missText = { timed_out: 'timed out', not_reached: 'not reached' };
 
+// Collapse duplicate rejected answers (case-insensitive) while preserving first-seen order.
+function collapseWrongAnswers(list) {
+  const seen = new Map();
+  for (const raw of list || []) {
+    const text = String(raw).trim();
+    if (!text) continue;
+    const key = text.toLowerCase();
+    const entry = seen.get(key);
+    if (entry) entry.n++;
+    else seen.set(key, { text, n: 1 });
+  }
+  return [...seen.values()];
+}
+
+// Nested dropdown listing a prompt's rejected guesses, keeping the expanded row compact by default.
+function rejectedDropdown(wrongAnswers, index) {
+  const items = collapseWrongAnswers(wrongAnswers);
+  const total = items.reduce((sum, x) => sum + x.n, 0);
+  if (!total) return null;
+  const details = el('details', 'rejected');
+  details.dataset.promptIndex = String(index);
+  details.append(el('summary', 'rejected-toggle', `${total} rejected`));
+  const list = el('div', 'rejected-list');
+  for (const item of items) {
+    const pill = el('span', 'rejected-pill');
+    pill.append(el('del', 'rejected-guess', item.text));
+    if (item.n > 1) pill.append(el('span', 'rejected-count', `×${item.n}`));
+    list.append(pill);
+  }
+  details.append(list);
+  return details;
+}
+
 // The model's answer to each prompt, shown when the row is expanded.
 function answers(result) {
   const list = el('ol', 'answers');
@@ -48,6 +81,8 @@ function answers(result) {
     const tries = a.attempts > 1 ? ` · ${a.attempts} tries` : '';
     const soFar = a.attempts ? ` · ${a.attempts} ${a.attempts === 1 ? 'try' : 'tries'} so far` : '';
     text.append(el('span', 'tier', pending ? `pending${soFar}` : `${labels[emoji] || 'unknown'}${tries}`));
+    const rejected = rejectedDropdown(a.wrongAnswers, i);
+    if (rejected) text.append(rejected);
     item.append(slot(emoji, pending), text, el('span', 'points', pending ? '…' : `+${a.score}`));
     list.append(item);
   });
@@ -335,7 +370,10 @@ function render() {
 // Charts compare final scores, so they skip runs still going. A refresh after a poll
 // keeps open rows, revealed questions and Show All.
 function renderRound(refresh = false) {
-  const openRows = refresh ? new Set([...$('results').querySelectorAll('details[open]')].map(d => d.closest('.row').dataset.id)) : new Set();
+  const openRows = refresh ? new Set([...$('results').querySelectorAll('.row > details[open]')].map(d => d.closest('.row').dataset.id)) : new Set();
+  const openRejected = refresh
+    ? new Set([...$('results').querySelectorAll('details.rejected[open]')].map(d => `${d.closest('.row').dataset.id}:${d.dataset.promptIndex}`))
+    : new Set();
   const picks = refresh ? [...$('picks').children].map(item => ({ shown: item.classList.contains('shown'), open: item.querySelector('details').open })) : [];
   const showing = refresh && $('show-questions').getAttribute('aria-pressed') === 'true';
   if (!refresh) showAll = false;
@@ -345,7 +383,12 @@ function renderRound(refresh = false) {
   renderCommon(day);
   renderMap(finished);
   render();
-  for (const row of $('results').children) if (openRows.has(row.dataset.id)) row.querySelector('details').open = true;
+  for (const row of $('results').children) {
+    if (openRows.has(row.dataset.id)) row.querySelector(':scope > details').open = true;
+    for (const d of row.querySelectorAll('details.rejected')) {
+      if (openRejected.has(`${row.dataset.id}:${d.dataset.promptIndex}`)) d.open = true;
+    }
+  }
   [...$('picks').children].forEach((item, i) => {
     if (!picks[i]?.shown) return;
     showQuestion(item);

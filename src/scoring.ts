@@ -14,6 +14,11 @@ export const scorePrompt = (
   const mine = subs.filter((s) => s.promptId === promptId);
   const accepted = mine.find((s) => s.kind === "accepted");
   const attempts = mine.length;
+  const wrongAnswers = mine.flatMap((s) => {
+    if (s.kind !== "rejected") return [];
+    const text = s.rawAnswer.trim();
+    return text === "" ? [] : [text];
+  });
   if (accepted !== undefined) {
     return {
       promptId,
@@ -23,8 +28,9 @@ export const scorePrompt = (
       score: accepted.score ?? 0,
       attempts,
       msToAccept: accepted.clockMs,
+      wrongAnswers,
     };
   }
   const outcome = attempts > 0 || reached ? "timed_out" : "not_reached";
-  return { promptId, outcome, answer: null, tier: null, score: 0, attempts, msToAccept: null };
+  return { promptId, outcome, answer: null, tier: null, score: 0, attempts, msToAccept: null, wrongAnswers };
 };

@@ -135,6 +135,37 @@ details[open] > .line { background: rgba(116, 217, 255, 0.04); }
 .given { font-size: 23px; overflow-wrap: anywhere; }
 .given.missed { color: var(--dim); }
 .tier { color: var(--dim); font-size: 15px; letter-spacing: 0.08em; text-transform: uppercase; }
+.rejected { margin-top: 4px; }
+.rejected-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dim);
+  font-size: 15px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.rejected-toggle::-webkit-details-marker { display: none; }
+.rejected-toggle::before { content: "▸"; color: var(--pink); opacity: 0.75; }
+.rejected[open] > .rejected-toggle::before { content: "▾"; opacity: 1; }
+.rejected-toggle:hover, .rejected[open] > .rejected-toggle { color: var(--muted); }
+.rejected-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.rejected-pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 2px 8px 1px;
+  border: 1px solid rgba(255, 93, 143, 0.28);
+  background: rgba(255, 93, 143, 0.06);
+  font-size: 17px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.rejected-guess { color: var(--muted); text-decoration: line-through; text-decoration-color: rgba(255, 93, 143, 0.6); }
+.rejected-count { color: var(--pink); font-size: 14px; letter-spacing: 0.04em; }
 .points { color: var(--cyan); font-size: 24px; }
 .row.first { background: linear-gradient(90deg, rgba(116, 217, 255, 0.05), transparent 60%); }
 
