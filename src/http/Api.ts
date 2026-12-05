@@ -2,7 +2,7 @@ import { Context, Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware, HttpApiSecurity } from "effect/http-api";
 import { CatalogEntry } from "../agent/gateway";
 import { AgentStatus, BatchStatus, RerunResult, StartResult } from "../Objects";
-import { BatchRow, LeaderboardEntry, LiveDay } from "../Database";
+import { BatchRow, LeaderboardEntry, LiveDay, OverallEntry } from "../Database";
 import { Day, ModelsDoc } from "../domain";
 
 // Errors carry `error`: the admin page shows `body.error`.
@@ -53,6 +53,17 @@ export class PublicApi extends HttpApiGroup.make("public").add(
       benchmark: Schema.Literal("Krillion"),
       since: Day,
       results: Schema.Array(LeaderboardEntry),
+    }),
+  }).middleware(EdgeCache),
+  // All-time standings over every ranked day (the Overall tab).
+  HttpApiEndpoint.get("overall", "/api/overall", {
+    success: Schema.Struct({
+      benchmark: Schema.Literal("Krillion"),
+      /** Ranked days so far. */
+      days: Schema.Number,
+      /** Days a model needs to get a rank. */
+      minDays: Schema.Number,
+      results: Schema.Array(OverallEntry),
     }),
   }).middleware(EdgeCache),
   // Today's real day while it is played (partial results, pending prompts); null before

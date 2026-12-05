@@ -15,10 +15,15 @@
 <h1 class="label rule">Krillionbench model leaderboard</h1>
 <a class="btn" href="/api/scores" download="krillion-scores.json">Data</a>
 </header>
+<nav class="tabs" role="tablist" aria-label="View">
+<button class="tab" id="tab-daily" type="button" role="tab" aria-selected="true" aria-controls="daily">Daily</button>
+<button class="tab" id="tab-overall" type="button" role="tab" aria-selected="false" aria-controls="overall">Overall</button>
+</nav>
 <div class="live-banner" id="live-banner" role="status" hidden>
 <span class="live-dot" aria-hidden="true"></span>
 <div class="live-text"><strong>Today's results still in progress</strong><span id="live-detail"></span></div>
 </div>
+<div id="daily" role="tabpanel" aria-labelledby="tab-daily">
 <p class="meta" id="round-summary">Loading…</p>
 
 <section class="chart" id="chart" aria-labelledby="chart-title" hidden>
@@ -57,6 +62,23 @@
 <p class="chart-tip" id="map-tip" aria-hidden="true">&nbsp;</p>
 <p class="foot" id="map-note" hidden></p>
 </section>
+</div>
+
+<div id="overall" role="tabpanel" aria-labelledby="tab-overall" hidden>
+<p class="meta" id="overall-summary">Loading…</p>
+<p class="meta overall-note" id="overall-note">Ranked by field %: each day, the share of that day's other models a model outscored (ties count half), averaged over the days it played. Avg and total are raw points.</p>
+<section class="panel" aria-labelledby="overall-title">
+<h2 class="sr-only" id="overall-title">Overall standings</h2>
+<div class="ocols" aria-hidden="true"><span>Rank</span><span>Model</span><span class="right">Days</span><span class="right">Avg</span><span class="right">Total</span><span class="right">Field %</span></div>
+<ol class="rows" id="overall-results"></ol>
+<p class="note" id="overall-error" hidden>Overall standings didn't load. Refresh to try again.</p>
+</section>
+<section class="common" id="provisional" aria-labelledby="provisional-title" hidden>
+<h2 class="label rule" id="provisional-title">Not ranked yet</h2>
+<p class="meta common-note" id="provisional-note"></p>
+<ol class="panel rows provisional" id="provisional-results"></ol>
+</section>
+</div>
 
 
 </main>

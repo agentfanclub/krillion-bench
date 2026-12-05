@@ -496,4 +496,82 @@ async function init() {
     $('error').hidden = false;
   }
 }
+// Overall tab: all-time standings from /api/overall, loaded the first time it is opened.
+let overall = null;
+
+function overallRow(e) {
+  const row = el('li', 'orow' + (e.rank === 1 ? ' first' : '') + (e.rank === null || e.rank > 5 ? ' compact' : ''));
+  const line = el('div', 'oline');
+  line.append(el('span', 'rank', e.rank === null ? '–' : `#${e.rank}`));
+  const who = el('div', 'who');
+  who.append(el('span', 'model', e.model), el('span', 'model-id', e.modelId));
+  line.append(who);
+  const stat = (cls, label, value) => {
+    const node = el('span', 'ostat ' + cls);
+    node.append(el('span', 'ostat-label', label), el('span', 'ostat-value', value));
+    return node;
+  };
+  const stats = el('div', 'ostats');
+  stats.append(
+    stat('odays', 'days', String(e.days)),
+    stat('oavg', 'avg', e.average.toFixed(1)),
+    stat('ototal', 'total', e.total.toLocaleString('en-US')),
+  );
+  line.append(stats, el('span', 'score', e.percentile.toFixed(1)));
+  line.title = `${e.model}: beat ${e.percentile.toFixed(1)}% of the field on average over ${e.days} day${e.days === 1 ? '' : 's'} · best ${e.best}`;
+  row.append(line);
+  return row;
+}
+
+function renderOverall() {
+  const { days, minDays, results: entries } = overall;
+  const ranked = entries.filter(e => e.rank !== null);
+  const provisional = entries.filter(e => e.rank === null);
+  $('overall-summary').textContent = days === 0
+    ? 'No ranked days yet · the first dive runs at midnight ET'
+    : `All time · ${days} ranked day${days === 1 ? '' : 's'} · ${ranked.length} models ranked · Ties share a place`;
+  $('overall-results').replaceChildren(...ranked.map(overallRow));
+  $('provisional').hidden = provisional.length === 0;
+  $('provisional-note').textContent = `Fewer than ${minDays} ranked days, so too few to compare fairly. Sorted the same way.`;
+  $('provisional-results').replaceChildren(...provisional.map(overallRow));
+}
+
+async function loadOverall() {
+  if (overall) return;
+  try {
+    const response = await fetch('/api/overall', { cache: 'no-store' });
+    if (!response.ok) throw new Error(`/api/overall returned ${response.status}`);
+    const data = await response.json();
+    if (!Array.isArray(data.results) || !data.results.every(e => typeof e.model === 'string' && Number.isFinite(e.percentile)))
+      throw new Error('Invalid overall data');
+    overall = data;
+    renderOverall();
+  } catch (error) {
+    console.error(error);
+    $('overall-summary').textContent = '';
+    $('overall-error').hidden = false;
+  }
+}
+
+// #overall opens the Overall tab, so it can be linked.
+function showTab(name) {
+  const isOverall = name === 'overall';
+  $('daily').hidden = isOverall;
+  $('overall').hidden = !isOverall;
+  $('tab-daily').setAttribute('aria-selected', String(!isOverall));
+  $('tab-overall').setAttribute('aria-selected', String(isOverall));
+  if (isOverall) loadOverall();
+  // The scatter sizes itself to its box, which is 0 wide while hidden.
+  else if (results.length) renderMap(roundResults().filter(r => !inProgress(r)));
+}
+
+for (const [id, name] of [['tab-daily', 'daily'], ['tab-overall', 'overall']]) {
+  $(id).addEventListener('click', () => {
+    history.replaceState(null, '', name === 'overall' ? '#overall' : location.pathname + location.search);
+    showTab(name);
+  });
+}
+window.addEventListener('hashchange', () => showTab(location.hash === '#overall' ? 'overall' : 'daily'));
+
 init();
+if (location.hash === '#overall') showTab('overall');

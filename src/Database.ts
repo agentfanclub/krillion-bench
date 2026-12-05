@@ -1,7 +1,7 @@
 import { D1Client } from "@effect/sql-d1";
 import { Array as Arr, Context, DateTime, Effect, Layer, Order, Schema, String as Str } from "effect";
 import { WorkerEnv } from "./Cloudflare";
-import { scorePrompt } from "./scoring";
+import { rankOverall, scorePrompt } from "./scoring";
 import {
   type BatchConfig,
   type Day,
@@ -75,6 +75,22 @@ export const LeaderboardEntry = Schema.Struct({
 });
 export type LeaderboardEntry = typeof LeaderboardEntry.Type;
 
+/** A model's all-time standing (see `rankOverall`). */
+export const OverallEntry = Schema.Struct({
+  model: Schema.String,
+  modelId: Schema.String,
+  /** Null while the model has fewer ranked days than the cutoff. */
+  rank: Schema.NullOr(Schema.Number),
+  /** Ranked days the model played. */
+  days: Schema.Number,
+  /** Mean over its days of the share of that day's other models it outscored, 0–100. */
+  percentile: Schema.Number,
+  average: Schema.Number,
+  total: Schema.Number,
+  best: Schema.Number,
+});
+export type OverallEntry = typeof OverallEntry.Type;
+
 /** A model's run on a day that is still being played: finished prompts so far, the rest pending. */
 export const LiveEntry = Schema.Struct({
   ...LeaderboardEntry.fields,
@@ -102,6 +118,8 @@ const ScoreRow = Schema.Struct({
   dayNumber: Schema.Number,
   label: Schema.String,
 });
+const DayScoreRow = Schema.Struct({ day: Schema.String, modelId: Schema.String, score: Schema.Number });
+const LabelRow = Schema.Struct({ modelId: Schema.String, label: Schema.String });
 const ResultRow = Schema.Struct({
   runId: Schema.String,
   tier: Schema.NullOr(Schema.String),
@@ -463,6 +481,21 @@ export class Database extends Context.Service<Database>()("krillion/Database", {
             })),
           };
         });
+      }),
+
+      /**
+       * All-time standings. The one read that scans whole tables: every `daily_scores` row
+       * (one per model per ranked day, three columns) plus the `models` labels. Labels come
+       * as their own small read rather than a join, which would read a `models` row per score.
+       */
+      overall: Effect.fn("Database.overall")(function* () {
+        const [scores, labels] = yield* sql
+          .batch([
+            sql`SELECT day, model_id, total_score AS score FROM daily_scores`,
+            sql`SELECT model_id, label FROM models`,
+          ])
+          .pipe(Effect.flatMap(([s, l]) => Effect.all([decodeRows(DayScoreRow)(s), decodeRows(LabelRow)(l)])));
+        return rankOverall(scores, new Map(labels.map((l) => [l.modelId, l.label])));
       }),
     };
   }),
