@@ -38,6 +38,8 @@ const googleCatalog: ReadonlyArray<Model<Api>> = Object.values(GOOGLE_MODELS);
  */
 const GOOGLE_EXTRA: Readonly<Record<string, { name: string; contextWindow: number; maxTokens: number }>> = {
   "gemini-4-carbon": { name: "Gemini 4 Carbon", contextWindow: 1_048_576, maxTokens: 32_768 },
+  // Limits copied from Gemini 4 Carbon, not yet confirmed via models.get.
+  "gemini-4-neon": { name: "Gemini 4 Neon", contextWindow: 1_048_576, maxTokens: 32_768 },
 };
 
 /**
