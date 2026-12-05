@@ -253,7 +253,7 @@ Rules: `results` always gets 7 rows per finished run (missing prompts = `timed_o
 
 ### Cost: every query hits an index
 
-D1 bills per row read and written. No query scans a table; each index exists because a query uses it (each also costs one row write per insert).
+D1 bills per row read and written. No query scans a table except the all-time overall read; each index exists because a query uses it (each also costs one row write per insert).
 
 | Query (where) | Served by |
 | --- | --- |
@@ -262,6 +262,7 @@ D1 bills per row read and written. No query scans a table; each index exists bec
 | Submissions of a run (agent finalize) | `submissions` PK `(run_id, seq)` prefix |
 | Insert/upsert results, games, prompts, models, daily_scores | their PKs (`ON CONFLICT`) |
 | Daily leaderboard (frontend) | `daily_scores` PK `(day, model_id)` |
+| Overall standings (frontend, `/api/overall`) | full read of `daily_scores` (3 columns) + `models`: all-time needs every row; one row per model per ranked day, edge-cached like `/api/scores` |
 | Per-model trend (frontend) | `daily_scores_model_day`, `runs_model_day`, `results_model_day` |
 | Per-category views (frontend) | `results_day_prompt` |
 | Rejected submissions by day/prompt | `submissions_rejected_day_prompt` (partial index `WHERE kind = 'rejected'`) |

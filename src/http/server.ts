@@ -101,6 +101,9 @@ const PublicHandlers = HttpApiBuilder.group(
           return { benchmark: "Krillion" as const, since, results };
         }),
       )
+      .handle("overall", () =>
+        Effect.map(Effect.orDie(db.overall()), (o) => ({ benchmark: "Krillion" as const, ...o })),
+      )
       .handle("live", () => Effect.orDie(Effect.flatMap(easternToday, db.liveDay)));
   }),
 );
