@@ -476,6 +476,12 @@
       "label": "GPT-6.2 Sol",
       "enabled": true,
       "vision": true
+    },
+    {
+      "id": "openai/gpt-6.3-astra",
+      "label": "GPT-6.3 Astra",
+      "enabled": true,
+      "vision": true
     }
   ]
 }

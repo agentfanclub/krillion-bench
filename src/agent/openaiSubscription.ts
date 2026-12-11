@@ -5,13 +5,23 @@ import { Schema } from "effect";
 import { OPENAI_CREDENTIAL_OBJECT } from "./OpenAICredentials";
 
 export const OPENAI_ROSTER_PREFIX = "openai/";
-// Pi 1.5.2 predates GPT-6.2. Keep the sibling's wire settings and use OpenAI's
+// Pi 1.5.2 predates GPT-6.2 and 6.3. Keep the sibling's wire settings and use OpenAI's
 // published context and pricing. Requests still use the exact 6.2 model IDs.
 const extraModels = [
   {
     ...OPENAI_MODELS["gpt-6-astra"],
     id: "gpt-6.2-astra",
     name: "GPT-6.2 Astra",
+    contextWindow: 1_050_000,
+    cost: {
+      input: 8, output: 40, cacheRead: 0.4, cacheWrite: 10,
+      tiers: [{ inputTokensAbove: 272_000, input: 16, output: 60, cacheRead: 0.8, cacheWrite: 20 }],
+    },
+  },
+  {
+    ...OPENAI_MODELS["gpt-6-astra"],
+    id: "gpt-6.3-astra",
+    name: "GPT-6.3 Astra",
     contextWindow: 1_050_000,
     cost: {
       input: 8, output: 40, cacheRead: 0.4, cacheWrite: 10,
