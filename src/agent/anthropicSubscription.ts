@@ -23,7 +23,9 @@ const mythosModels = (["5-1", "5-2"] as const).map((version) => {
     compat: { ...base.compat, allowedFallbackModels: [] },
   };
 });
-export const anthropicSubscriptionModels = [...Object.values(ANTHROPIC_MODELS), ...mythosModels];
+// Opus 5.6 isn't in Pi's catalog yet; copy Opus 5.5's Messages settings, limits and pricing.
+const opus56 = { ...ANTHROPIC_MODELS["claude-opus-5-5"], id: "claude-opus-5-6", name: "Claude Opus 5.6" };
+export const anthropicSubscriptionModels = [...Object.values(ANTHROPIC_MODELS), ...mythosModels, opus56];
 
 /** The gateway roster spells versions with dots; Anthropic's native IDs use dashes. */
 export const anthropicRosterId = (id: string): string =>
