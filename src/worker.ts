@@ -39,7 +39,7 @@ const checkOpus56 = async (env: Env) => {
       .streamSimple(
         model,
         { messages: [{ role: "user", content: "Reply with the word ok.", timestamp: Date.now() }] } as unknown as Parameters<typeof provider.streamSimple>[1],
-        { maxTokens: 64 },
+        { maxTokens: 64, apiKey: env.CLAUDE_CODE_OAUTH_TOKEN?.trim() },
       )
       .result();
     const text = result.content.flatMap((c) => (c.type === "text" ? [c.text] : [])).join("").slice(0, 200);
